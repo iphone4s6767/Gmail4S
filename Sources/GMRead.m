@@ -75,48 +75,42 @@
 	// body — render HTML in a web view when we have it, else plain text
 	if (_m.bodyHTML.length) {
 		_bodyLabel = nil;
-		_webTop = y;
-		_web = [[UIWebView alloc] initWithFrame:CGRectMake(0, y, W, 400)];
+		// Header (subject + sender) stays pinned; the web view below gets its own
+		// scrolling and pinch-zoom, so wide HTML can be panned sideways and zoomed.
+		CGFloat headerH = y;
+		_scroll.frame = CGRectMake(0, _scroll.frame.origin.y, W, headerH);
+		_scroll.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+		_scroll.scrollEnabled = NO;
+		_scroll.contentSize = CGSizeMake(W, headerH);
+		CGFloat webY = CGRectGetMaxY(_scroll.frame);
+		_webTop = webY;
+		_web = [[UIWebView alloc] initWithFrame:CGRectMake(0, webY, W, self.body.bounds.size.height - webY)];
+		_web.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
 		_web.delegate = self;
 		_web.opaque = NO;
 		_web.backgroundColor = [UIColor whiteColor];
 		_web.dataDetectorTypes = UIDataDetectorTypeLink | UIDataDetectorTypePhoneNumber;
-		if ([_web respondsToSelector:@selector(scrollView)]) _web.scrollView.scrollEnabled = NO;
+		// Own scroll view: vertical + horizontal panning and pinch-to-zoom.
+		if ([_web respondsToSelector:@selector(scrollView)]) {
+			_web.scrollView.scrollEnabled = YES;
+			_web.scrollView.alwaysBounceVertical = YES;
+		}
 		NSString *wrapped = [NSString stringWithFormat:
 			@"<!DOCTYPE html><html><head><meta charset=\"utf-8\">"
-			 "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+			 "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, maximum-scale=5, user-scalable=yes\">"
 			 "<style>html,body{margin:0;padding:12px;background:#fff;"
 			 "font:15px -apple-system,Helvetica,Arial,sans-serif;color:#202124;"
-			 "word-wrap:break-word;-webkit-text-size-adjust:100%%}"
-			 "img{max-width:100%%;height:auto}table{max-width:100%%}"
-			 "*{max-width:100%%;box-sizing:border-box}a{color:#1a73e8}</style></head>"
+			 "-webkit-text-size-adjust:none}"
+			 "img{max-width:100%%;height:auto}a{color:#1a73e8}</style></head>"
 			 "<body>%@</body></html>", _m.bodyHTML];
 		[_web loadHTMLString:wrapped baseURL:nil];
-		[_scroll addSubview:_web];
-		_scroll.contentSize = CGSizeMake(W, y + 400);
+		[self.body addSubview:_web];
 		return;
 	}
 	_bodyLabel = [[UILabel alloc] initWithFrame:CGRectMake(16, y, W - 32, 0)];
 	_bodyLabel.numberOfLines = 0; _bodyLabel.font = GMFont(15.5); _bodyLabel.textColor = GMHex(0x202124); _bodyLabel.backgroundColor = [UIColor clearColor];
 	_bodyLabel.text = _m.body ?: @"";
 	[self sizeBody:y];
-}
-
-- (void)webViewDidFinishLoad:(UIWebView *)wv {
-	CGFloat W = _scroll.bounds.size.width;
-	NSString *hs = [wv stringByEvaluatingJavaScriptFromString:@"Math.max(document.body.scrollHeight, document.documentElement.scrollHeight)"];
-	CGFloat h = hs.floatValue; if (h < 40) h = 400;
-	wv.frame = CGRectMake(0, _webTop, W, h);
-	_scroll.contentSize = CGSizeMake(W, _webTop + h + 30);
-	// re-measure once more after images settle
-	__weak GMRead *weakSelf = self;
-	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.8 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-		GMRead *s = weakSelf; if (!s || s->_web != wv) return;
-		NSString *h2s = [wv stringByEvaluatingJavaScriptFromString:@"Math.max(document.body.scrollHeight, document.documentElement.scrollHeight)"];
-		CGFloat h2 = h2s.floatValue; if (h2 < 40) return;
-		wv.frame = CGRectMake(0, s->_webTop, s->_scroll.bounds.size.width, h2);
-		s->_scroll.contentSize = CGSizeMake(s->_scroll.bounds.size.width, s->_webTop + h2 + 30);
-	});
 }
 
 // Open tapped links in the browser rather than inside the reader.

@@ -1,6 +1,6 @@
 Package: com.iphone4s67.gmail4s
 Name: Gmail
-Version: 0.1.0
+Version: 0.1.1
 Architecture: iphoneos-arm
 Description: Liquid-glass Gmail client for old iOS (6 - 10)
 Maintainer: iphone4s67
